@@ -18,4 +18,3 @@ jobs:
         with:
           name: kfp3-server-apk
           path: server/app/build/outputs/apk/debug/app-debug.apk
-          
