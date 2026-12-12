@@ -55,5 +55,4 @@ public class MainActivity extends Activity {
 
     @Override protected void onResume() { super.onResume(); h.post(tick); }
     @Override protected void onPause() { super.onPause(); h.removeCallbacks(tick); }
-  }
-          
+}

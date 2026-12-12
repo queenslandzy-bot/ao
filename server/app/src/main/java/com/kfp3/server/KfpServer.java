@@ -14,6 +14,21 @@ public class KfpServer extends NanoHTTPD {
 
     public KfpServer() { super("127.0.0.1", PORT); }
 
+    private static KfpServer instance;
+
+    /** Call from the game process (smali hook) so the server lives inside the game and is never frozen by the OS. */
+    public static synchronized void startOnce() {
+        if (instance != null) return;
+        try {
+            KfpServer s = new KfpServer();
+            s.start(NanoHTTPD.SOCKET_READ_TIMEOUT, false);
+            instance = s;
+            log("embedded server started");
+        } catch (Throwable t) {
+            log("embedded start failed: " + t);
+        }
+    }
+
     static synchronized void log(String s) {
         String t = new SimpleDateFormat("HH:mm:ss", Locale.US).format(new Date());
         LOG.addFirst(t + "  " + s);
