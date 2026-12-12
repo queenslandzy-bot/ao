@@ -1,0 +1,18 @@
+name: unpack
+on: workflow_dispatch
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: git clone https://github.com/zhouhang95/neox_tools
+      - run: pip install numpy tqdm
+      - run: cd neox_tools && python extractor.py ../script.npk
+      - run: ls -R neox_tools | head -100
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unpacked
+          path: neox_tools
