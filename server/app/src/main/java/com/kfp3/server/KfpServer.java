@@ -48,7 +48,7 @@ public class KfpServer extends NanoHTTPD {
         String body;
         if (uri.startsWith("/npk_version_")) {
             // file list (none) + separator + JSON; last line "##!" = accepted by dns_helper.lvs_validate
-            body = "##########\n{\"new_version\":\"" + LOCAL_VERSION
+            body = "##########\n{\"client_version\":\"" + LOCAL_VERSION + "\",\"new_version\":\"" + LOCAL_VERSION
                  + "\",\"min_engine_version\":\"1.0.0.0\",\"min_patch_version\":\"1.0.0.0\"}\n##!";
         } else if (uri.startsWith("/serverlist_")) {
             // [auth] ip,port   [game] id,group,name,ip,port,is_new,status
