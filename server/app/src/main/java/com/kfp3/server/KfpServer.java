@@ -24,6 +24,7 @@ public class KfpServer extends NanoHTTPD {
             s.start(NanoHTTPD.SOCKET_READ_TIMEOUT, false);
             instance = s;
             log("embedded server started");
+            GameServer.start();
         } catch (Throwable t) {
             log("embedded start failed: " + t);
         }
