@@ -131,6 +131,11 @@ public class GameServer {
         o.write(d, 0, d.length);
     }
 
+    static void putU16(ByteArrayOutputStream o, int v) {
+        o.write((v >> 8) & 0xff);
+        o.write(v & 0xff);
+    }
+
     static void putU32(ByteArrayOutputStream o, long v) {
         o.write((int) (v >> 24) & 0xff);
         o.write((int) (v >> 16) & 0xff);
@@ -295,6 +300,53 @@ public class GameServer {
             }
         }
 
+        void empty(int pid) throws IOException {
+            send(pid, new ByteArrayOutputStream());
+        }
+
+        void emptyArray(int pid) throws IOException {
+            ByteArrayOutputStream f = new ByteArrayOutputStream();
+            putVarint(f, 0);
+            send(pid, f);
+        }
+
+        /** Initial data push after c_login_succ: simple values + empty lists, then player_enter_finish. */
+        void pushInit() throws IOException {
+            long now = System.currentTimeMillis() / 1000L;
+            ByteArrayOutputStream f = new ByteArrayOutputStream();
+            putU32(f, now);
+            send(209, f);                       // c_sync_time
+            f = new ByteArrayOutputStream();
+            putVarint(f, 0);
+            putVarint(f, 0);
+            send(210, f);                       // c_game_setting(keys[], values[])
+            f = new ByteArrayOutputStream();
+            putString(f, "Panda".getBytes());
+            putU16(f, 1);                       // level
+            putU32(f, 0);                       // exp
+            putU32(f, 10000);                   // gold
+            putU32(f, 500);                     // cash
+            putU32(f, 0);                       // wudaoyin
+            putU16(f, 0);
+            putU16(f, 0);
+            putU16(f, 0);
+            send(250, f);                       // c_player_attrs
+            f = new ByteArrayOutputStream();
+            putU32(f, now);
+            send(267, f);                       // c_player_create_time
+            int[] arrays = {263, 268, 360, 340, 410, 460};
+            for (int pid : arrays) emptyArray(pid);
+            f = new ByteArrayOutputStream();
+            f.write(0);
+            putVarint(f, 0);
+            send(375, f);                       // c_equip_list(role, equips[])
+            f = new ByteArrayOutputStream();
+            putVarint(f, 0);
+            putVarint(f, 0);
+            send(420, f);                       // c_disciple_lst(carry[], own[])
+            empty(251);                         // c_player_enter_finish
+        }
+
         void handle(List<Object> m) throws IOException {
             int pid = ((Integer) m.get(0)).intValue();
             ByteArrayOutputStream f = new ByteArrayOutputStream();
@@ -326,6 +378,7 @@ public class GameServer {
                     putU32(f, 10001L);
                     putU32(f, System.currentTimeMillis() / 1000L);
                     send(204, f);
+                    pushInit();
                     break;
                 default:
                     break;
