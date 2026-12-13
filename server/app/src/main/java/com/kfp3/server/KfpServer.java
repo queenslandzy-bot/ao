@@ -18,15 +18,20 @@ public class KfpServer extends NanoHTTPD {
 
     /** Call from the game process (smali hook) so the server lives inside the game and is never frozen by the OS. */
     public static synchronized void startOnce() {
+        android.util.Log.i("KFP3NET", "startOnce called");
+        try {
+            GameServer.start();
+        } catch (Throwable t) {
+            android.util.Log.e("KFP3NET", "GameServer.start failed", t);
+        }
         if (instance != null) return;
         try {
             KfpServer s = new KfpServer();
             s.start(NanoHTTPD.SOCKET_READ_TIMEOUT, false);
             instance = s;
-            log("embedded server started");
-            GameServer.start();
+            log("embedded http server started");
         } catch (Throwable t) {
-            log("embedded start failed: " + t);
+            android.util.Log.e("KFP3NET", "http server start failed", t);
         }
     }
 
