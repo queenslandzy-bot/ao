@@ -140,18 +140,8 @@ public class GameServer {
 
     // client -> server message layouts: s=string/bytes u8 i8 u16 u32 i32 u64
     static final Map<Integer, String[]> AUTH_MSGS = new HashMap<Integer, String[]>();
-    static final Map<Integer, String[]> GAME_MSGS = new HashMap<Integer, String[]>();
     static {
         AUTH_MSGS.put(201, new String[]{"s"});
-        GAME_MSGS.put(1, new String[]{});
-        GAME_MSGS.put(2, new String[]{"u32", "s"});
-        GAME_MSGS.put(3, new String[]{"i32"});
-        GAME_MSGS.put(4, new String[]{});
-        GAME_MSGS.put(200, new String[]{"s", "u32", "u32", "s"});
-        GAME_MSGS.put(201, new String[]{"s", "s", "s", "s", "s", "s", "s", "s", "s", "s", "s", "s", "s", "u8"});
-        GAME_MSGS.put(203, new String[]{"s", "s", "s", "s", "s", "s", "s", "s", "s", "s", "u8", "u8"});
-        GAME_MSGS.put(204, new String[]{});
-        GAME_MSGS.put(208, new String[]{"u32", "u32"});
     }
 
     /** returns [pid, values...] or null when the payload is not a valid known message. */
@@ -164,7 +154,7 @@ public class GameServer {
             pid = ((p[1] & 0xff) << 8) | (p[2] & 0xff);
             pos = 3;
         }
-        String[] lay = (auth ? AUTH_MSGS : GAME_MSGS).get(pid);
+        String[] lay = (auth ? AUTH_MSGS : ProtoTable.LAYOUT).get(pid);
         if (lay == null) return null;
         List<Object> out = new ArrayList<Object>();
         out.add(Integer.valueOf(pid));
@@ -196,7 +186,7 @@ public class GameServer {
 
     static String hex(byte[] d) {
         StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < d.length && i < 96; i++) sb.append(String.format("%02x", d[i] & 0xff));
+        for (int i = 0; i < d.length && i < 600; i++) sb.append(String.format("%02x", d[i] & 0xff));
         return sb.toString();
     }
 
@@ -284,8 +274,15 @@ public class GameServer {
                         plain = rcIn.crypt(enc);
                     }
                     List<Object> m = parse(plain, auth);
+                    if (serial > 0 && !auth) {
+                        ByteArrayOutputStream cf = new ByteArrayOutputStream();
+                        putU32(cf, serial);
+                        send(12, cf);   // c_confirm_serialize_id
+                    }
                     if (m == null) {
-                        log("<- undecodable serial=" + serial + " " + hex(plain));
+                        int up = plain.length > 0 ? (plain[0] & 0xff) : -1;
+                        if (up == 0 && plain.length >= 3) up = ((plain[1] & 0xff) << 8) | (plain[2] & 0xff);
+                        log("<- undecodable serial=" + serial + " pid=" + up + " " + ProtoTable.NAME.get(Integer.valueOf(up)) + " len=" + plain.length + " " + hex(plain));
                         continue;
                     }
                     log("<- serial=" + serial + " " + m);
@@ -303,7 +300,7 @@ public class GameServer {
             ByteArrayOutputStream f = new ByteArrayOutputStream();
             if (auth) {
                 if (pid == 201) {   // s_role_data(account) -> c_role_data(js_data)
-                    putString(f, "{}".getBytes());
+                    putString(f, "{\"last_server_id\": 1, \"servers\": {\"1\": {\"level\": 1}}}".getBytes());
                     send(202, f);
                 }
                 return;
