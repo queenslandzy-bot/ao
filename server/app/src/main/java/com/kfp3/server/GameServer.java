@@ -9,6 +9,7 @@ import java.io.OutputStream;
 import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -129,6 +130,12 @@ public class GameServer {
     static void putString(ByteArrayOutputStream o, byte[] d) {
         putVarint(o, d.length);
         o.write(d, 0, d.length);
+    }
+
+    /** "float" fields are 8-byte big-endian IEEE doubles. */
+    static void putDouble(ByteArrayOutputStream o, double v) {
+        byte[] b = ByteBuffer.allocate(8).putDouble(v).array();
+        o.write(b, 0, 8);
     }
 
     static void putU16(ByteArrayOutputStream o, int v) {
@@ -357,6 +364,13 @@ public class GameServer {
             putU32(f, 0);
             putVarint(f, 0);                    // own_lst
             send(420, f);                       // c_disciple_lst
+            f = new ByteArrayOutputStream();
+            f.write(1);                         // role_id
+            putVarint(f, 3);                    // pos[3]
+            putDouble(f, 0.0);
+            putDouble(f, 0.0);
+            putDouble(f, 0.0);
+            send(720, f);                       // c_town_data(role_id, pos[])
             empty(251);                         // c_player_enter_finish
         }
 
