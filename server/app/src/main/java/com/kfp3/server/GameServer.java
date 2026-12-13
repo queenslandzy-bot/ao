@@ -334,16 +334,29 @@ public class GameServer {
             f = new ByteArrayOutputStream();
             putU32(f, now);
             send(267, f);                       // c_player_create_time
-            int[] arrays = {263, 268, 360, 340, 410, 460};
+            f = new ByteArrayOutputStream();
+            f.write(1);
+            send(256, f);                       // c_unlock_role(role=1 Panda)
+            f = new ByteArrayOutputStream();
+            f.write(1);
+            send(313, f);                       // c_stage_def_role(role=1)
+            f = new ByteArrayOutputStream();
+            putVarint(f, 1);
+            putU16(f, 1);
+            send(263, f);                       // c_head_lst([1])
+            int[] arrays = {268, 360, 340, 410, 460};
             for (int pid : arrays) emptyArray(pid);
             f = new ByteArrayOutputStream();
-            f.write(0);
+            f.write(1);                         // role ids are 1-based (Panda=1, Tigress=2, Shifu=3)
             putVarint(f, 0);
             send(375, f);                       // c_equip_list(role, equips[])
             f = new ByteArrayOutputStream();
-            putVarint(f, 0);
-            putVarint(f, 0);
-            send(420, f);                       // c_disciple_lst(carry[], own[])
+            putVarint(f, 3);                    // carry_lst has one slot per role
+            putU32(f, 0);
+            putU32(f, 0);
+            putU32(f, 0);
+            putVarint(f, 0);                    // own_lst
+            send(420, f);                       // c_disciple_lst
             empty(251);                         // c_player_enter_finish
         }
 
@@ -380,6 +393,33 @@ public class GameServer {
                     send(204, f);
                     pushInit();
                     break;
+                case 500: {   // s_change_name(name) -> c_change_name(name) + c_update_rename_count
+                    String nm = String.valueOf(m.get(1));
+                    putString(f, nm.getBytes());
+                    send(262, f);
+                    f = new ByteArrayOutputStream();
+                    putU16(f, 1);
+                    send(269, f);
+                    break;
+                }
+                case 501: {   // s_head_lst -> c_head_lst([1])
+                    putVarint(f, 1);
+                    putU16(f, 1);
+                    send(263, f);
+                    break;
+                }
+                case 502: {   // s_change_head(head_id) -> c_head_set(head_id)
+                    putU16(f, ((Long) m.get(1)).intValue());
+                    send(264, f);
+                    break;
+                }
+                case 503: {   // s_request_names -> c_player_names(names[])
+                    String[] names = {"Po", "Tigress", "Shifu", "Mantis", "Crane", "Viper", "Monkey", "Oogway"};
+                    putVarint(f, names.length);
+                    for (String n : names) putString(f, n.getBytes());
+                    send(268, f);
+                    break;
+                }
                 default:
                     break;
             }
