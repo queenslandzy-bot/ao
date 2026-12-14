@@ -407,6 +407,17 @@ public class GameServer {
                     send(204, f);
                     pushInit();
                     break;
+                case 250: {   // s_stage_request_start(chapter, stage, diff, start_time) -> c_stage_start
+                    putU32(f, 1L);                              // session_id
+                    f.write(((Long) m.get(1)).intValue());      // chapter_id
+                    f.write(((Long) m.get(2)).intValue());      // stage_id
+                    f.write(((Long) m.get(3)).intValue());      // diff
+                    for (int k = 0; k < 7; k++) putVarint(f, 0); // item_drop + 6 chest arrays (all empty)
+                    f.write(0);                                 // goblin_type
+                    putVarint(f, 0);                            // goblin_drop_lst
+                    send(301, f);
+                    break;
+                }
                 case 500: {   // s_change_name(name) -> c_change_name(name) + c_update_rename_count
                     String nm = String.valueOf(m.get(1));
                     putString(f, nm.getBytes());
