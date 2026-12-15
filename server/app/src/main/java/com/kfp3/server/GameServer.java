@@ -359,23 +359,6 @@ public class GameServer {
             putU16(f, 110);
             send(330, f);                       // c_skill_choice
             f = new ByteArrayOutputStream();
-            f.write(2);
-            send(256, f);                       // c_unlock_role(role=2 Tigress)
-            f = new ByteArrayOutputStream();
-            f.write(2);                         // Tigress skills
-            putVarint(f, 2);
-            putU16(f, 205);                     // Mengfu Pu (unlock level 1)
-            f.write(1);
-            putU16(f, 211);                     // Zhanmo Jue (ultimate)
-            f.write(1);
-            send(331, f);                       // c_skill_learn(role 2)
-            f = new ByteArrayOutputStream();
-            f.write(2);
-            putVarint(f, 1);
-            f.write(0);
-            putU16(f, 205);
-            send(330, f);                       // c_skill_choice(role 2)
-            f = new ByteArrayOutputStream();
             f.write(1);
             send(313, f);                       // c_stage_def_role(role=1)
             f = new ByteArrayOutputStream();
@@ -402,6 +385,13 @@ public class GameServer {
             putDouble(f, 0.0);
             putDouble(f, 0.0);
             send(720, f);                       // c_town_data(role_id, pos[])
+            f = new ByteArrayOutputStream();
+            putU32(f, 1L);
+            send(1006, f);                      // c_sync_birth_step(1 = finished)
+            f = new ByteArrayOutputStream();
+            putVarint(f, 32);                   // c_sync_guide_bitset: every guide marked as done
+            for (int i = 0; i < 32; i++) putU32(f, 0xFFFFFFFFL);
+            send(1004, f);
             empty(251);                         // c_player_enter_finish
         }
 
