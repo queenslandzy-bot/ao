@@ -345,6 +345,20 @@ public class GameServer {
             f.write(1);
             send(256, f);                       // c_unlock_role(role=1 Panda)
             f = new ByteArrayOutputStream();
+            f.write(1);                         // role = Panda
+            putVarint(f, 2);                    // skills[]: (skill u16, level u8)
+            putU16(f, 110);                     // Wuying Tui (unlock level 1)
+            f.write(1);
+            putU16(f, 111);                     // Luobo Fengbao (ultimate)
+            f.write(1);
+            send(331, f);                       // c_skill_learn
+            f = new ByteArrayOutputStream();
+            f.write(1);                         // role = Panda
+            putVarint(f, 1);                    // skills[]: (pos u8, skill u16)
+            f.write(0);                         // grid 0 (unlocked at level 1)
+            putU16(f, 110);
+            send(330, f);                       // c_skill_choice
+            f = new ByteArrayOutputStream();
             f.write(1);
             send(313, f);                       // c_stage_def_role(role=1)
             f = new ByteArrayOutputStream();
