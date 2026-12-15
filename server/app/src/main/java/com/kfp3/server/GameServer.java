@@ -359,6 +359,23 @@ public class GameServer {
             putU16(f, 110);
             send(330, f);                       // c_skill_choice
             f = new ByteArrayOutputStream();
+            f.write(2);
+            send(256, f);                       // c_unlock_role(role=2 Tigress)
+            f = new ByteArrayOutputStream();
+            f.write(2);                         // Tigress skills
+            putVarint(f, 2);
+            putU16(f, 205);                     // Mengfu Pu (unlock level 1)
+            f.write(1);
+            putU16(f, 211);                     // Zhanmo Jue (ultimate)
+            f.write(1);
+            send(331, f);                       // c_skill_learn(role 2)
+            f = new ByteArrayOutputStream();
+            f.write(2);
+            putVarint(f, 1);
+            f.write(0);
+            putU16(f, 205);
+            send(330, f);                       // c_skill_choice(role 2)
+            f = new ByteArrayOutputStream();
             f.write(1);
             send(313, f);                       // c_stage_def_role(role=1)
             f = new ByteArrayOutputStream();
