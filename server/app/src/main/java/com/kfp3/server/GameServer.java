@@ -295,6 +295,7 @@ public class GameServer {
                         int up = plain.length > 0 ? (plain[0] & 0xff) : -1;
                         if (up == 0 && plain.length >= 3) up = ((plain[1] & 0xff) << 8) | (plain[2] & 0xff);
                         log("<- undecodable serial=" + serial + " pid=" + up + " " + ProtoTable.NAME.get(Integer.valueOf(up)) + " len=" + plain.length + " " + hex(plain));
+                        try { handleRaw(plain); } catch (Throwable t) { log("handleRaw failed: " + t); }
                         continue;
                     }
                     log("<- serial=" + serial + " " + m);
@@ -392,7 +393,125 @@ public class GameServer {
             putVarint(f, 32);                   // c_sync_guide_bitset: every guide marked as done
             for (int i = 0; i < 32; i++) putU32(f, 0xFFFFFFFFL);
             send(1004, f);
+            // stage progress: chapter 1 stage 1 is the next stage to play
+            f = new ByteArrayOutputStream();
+            putVarint(f, 0);                    // datas[] (no cleared stages yet)
+            putU16(f, 1);                       // cur_chapter
+            putU16(f, 1);                       // cur_stage
+            putU16(f, 1);                       // cur_elite_chapter
+            putU16(f, 1);                       // cur_elite_stage
+            putVarint(f, 0);                    // star_chest_rewarded[]
+            putVarint(f, 0);                    // elite_star_chest_rewarded[]
+            putU16(f, 0);                       // draw_paid_count
+            putU32(f, now / 86400L);            // dayno
+            send(300, f);                       // c_stage_refresh_datas
+            f = new ByteArrayOutputStream();
+            f.write(1); f.write(1); f.write(1);
+            send(303, f);                       // c_stage_current(diff, chapter, stage)
+            f = new ByteArrayOutputStream();
+            putU32(f, 60L);
+            putU32(f, 0L);
+            send(253, f);                       // c_player_sync_stamina
+            for (int role = 1; role <= 3; role++) {
+                f = new ByteArrayOutputStream();
+                f.write(role);
+                putVarint(f, 0);                // suits[]
+                putU32(f, 0L);                  // equiped_suit
+                send(371, f);                   // c_sync_suits
+                f = new ByteArrayOutputStream();
+                putU32(f, role);
+                putVarint(f, 0);
+                putVarint(f, 0);
+                send(365, f);                   // c_equip_init_enhance(role, levels[], exps[])
+                f = new ByteArrayOutputStream();
+                f.write(role);
+                putVarint(f, 0);
+                send(387, f);                   // c_equip_enhance_remain_exp
+                if (role > 1) {
+                    f = new ByteArrayOutputStream();
+                    f.write(role);
+                    putVarint(f, 0);
+                    send(375, f);               // c_equip_list for locked roles (empty)
+                }
+            }
+            f = new ByteArrayOutputStream();
+            putVarint(f, 0);
+            putVarint(f, 0);
+            send(381, f);                       // c_sync_new_suits
+            emptyArray(341);                    // c_rune_installed_list
+            emptyArray(462);                    // c_daily_event_list
+            emptyArray(464);                    // c_quest_finished_list
+            emptyArray(465);                    // c_daily_event_finished_list
+            emptyArray(468);
+            emptyArray(469);
+            emptyArray(500);                    // c_acti_sync
+            f = new ByteArrayOutputStream();
+            putVarint(f, 0);
+            f.write(0);
+            send(520, f);                       // c_auto_fight_last_enables
+            f = new ByteArrayOutputStream();
+            f.write(0);
+            putU32(f, 0L);
+            putU32(f, 0L);
+            send(440, f);                       // c_lottery_free_data
             empty(251);                         // c_player_enter_finish
+        }
+
+        /** Messages with arrays: parse only the prefix we need. */
+        void handleRaw(byte[] p) throws IOException {
+            if (auth || p.length == 0) return;
+            int pos = 0;
+            int pid = p[pos++] & 0xff;
+            if (pid == 0) {
+                if (p.length < 3) return;
+                pid = ((p[1] & 0xff) << 8) | (p[2] & 0xff);
+                pos = 3;
+            }
+            if (pid == 271) {                       // s_modify_skill_choice(role, skills[(pos u8, skill u16)])
+                int role = p[pos++] & 0xff;
+                int[] c = rv(p, pos);
+                pos = c[1];
+                ByteArrayOutputStream f = new ByteArrayOutputStream();
+                f.write(role);
+                putVarint(f, c[0]);
+                f.write(p, pos, Math.min(3 * c[0], p.length - pos));
+                send(330, f);                       // echo as c_skill_choice
+            } else if (pid == 251) {                // s_stage_finish -> stars, next stage, confirm
+                int chapter = p[pos] & 0xff, stage = p[pos + 1] & 0xff, diff = p[pos + 2] & 0xff;
+                pos += 3;
+                int[] c = rv(p, pos);
+                pos = c[1];
+                ByteArrayOutputStream ev = new ByteArrayOutputStream();
+                for (int i = 0; i < c[0] && pos + 1 < p.length; i++) {
+                    ev.write(p[pos]);
+                    ev.write(p[pos + 1]);
+                    pos += 2;
+                }
+                ByteArrayOutputStream f = new ByteArrayOutputStream();
+                f.write(chapter); f.write(stage); f.write(diff);
+                putVarint(f, c[0]);
+                byte[] evb = ev.toByteArray();
+                f.write(evb, 0, evb.length);
+                send(302, f);                       // c_stage_evaluates
+                f = new ByteArrayOutputStream();
+                f.write(diff); f.write(chapter); f.write(stage + 1);
+                send(303, f);                       // c_stage_current (next stage)
+                f = new ByteArrayOutputStream();
+                putU16(f, chapter); putU16(f, stage); f.write(diff);
+                putVarint(f, 0);
+                send(322, f);                       // c_stage_succ_confirm (no items)
+            }
+        }
+
+        static int[] rv(byte[] p, int pos) {
+            int r = 0, shift = 0;
+            while (pos < p.length) {
+                int b = p[pos++] & 0xff;
+                r |= (b & 0x7f) << shift;
+                shift += 7;
+                if ((b & 0x80) == 0) break;
+            }
+            return new int[]{r, pos};
         }
 
         void handle(List<Object> m) throws IOException {
