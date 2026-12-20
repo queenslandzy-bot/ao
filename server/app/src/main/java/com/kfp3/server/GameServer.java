@@ -27,9 +27,31 @@ public class GameServer {
     static final byte[] SEED = "kfp3seed20261213".getBytes();
     private static boolean started;
 
+    private static final String[] LOG_FILES = {
+        "/storage/emulated/0/Android/data/com.netease.gfxm3.guopan/files/kfp3_net.log",
+        "/storage/emulated/0/Download/kfp3_net.log"
+    };
+    private static boolean logFileReset;
+
+    static synchronized void fileLog(String line) {
+        for (String path : LOG_FILES) {
+            try {
+                java.io.File f = new java.io.File(path);
+                if (!logFileReset && f.exists() && f.length() > 3L * 1024 * 1024) f.delete();
+                java.io.FileOutputStream o = new java.io.FileOutputStream(f, true);
+                o.write((new java.text.SimpleDateFormat("MM-dd HH:mm:ss", java.util.Locale.US).format(new java.util.Date())
+                        + "  " + line + "\n").getBytes("UTF-8"));
+                o.close();
+            } catch (Throwable ignore) {
+            }
+        }
+        logFileReset = true;
+    }
+
     static void log(String s) {
         Log.i(TAG, s);
         KfpServer.log(s);
+        fileLog(s);
     }
 
     public static synchronized void start() {
@@ -476,6 +498,16 @@ public class GameServer {
                 putVarint(f, c[0]);
                 f.write(p, pos, Math.min(3 * c[0], p.length - pos));
                 send(330, f);                       // echo as c_skill_choice
+            } else if (pid == 252) {                // s_stage_request_draw(chapter, stage, diff) -> c_stage_start_draw
+                ByteArrayOutputStream f = new ByteArrayOutputStream();
+                putU32(f, 1L);                      // session_id
+                f.write(p[pos] & 0xff);             // chapter
+                f.write(p[pos + 1] & 0xff);         // stage
+                f.write(p[pos + 2] & 0xff);         // diff
+                putVarint(f, 0);                    // free_item[]
+                putVarint(f, 0);                    // pay_items[]
+                f.write(0);                         // paid
+                send(305, f);
             } else if (pid == 251) {                // s_stage_finish -> stars, next stage, confirm
                 int chapter = p[pos] & 0xff, stage = p[pos + 1] & 0xff, diff = p[pos + 2] & 0xff;
                 pos += 3;
@@ -547,6 +579,17 @@ public class GameServer {
                     send(204, f);
                     pushInit();
                     break;
+                case 252: {   // s_stage_request_draw(chapter, stage, diff) -> c_stage_start_draw (no items)
+                    putU32(f, 1L);
+                    f.write(((Long) m.get(1)).intValue());
+                    f.write(((Long) m.get(2)).intValue());
+                    f.write(((Long) m.get(3)).intValue());
+                    putVarint(f, 0);
+                    putVarint(f, 0);
+                    f.write(0);
+                    send(305, f);
+                    break;
+                }
                 case 250: {   // s_stage_request_start(chapter, stage, diff, start_time) -> c_stage_start
                     putU32(f, 1L);                              // session_id
                     f.write(((Long) m.get(1)).intValue());      // chapter_id
