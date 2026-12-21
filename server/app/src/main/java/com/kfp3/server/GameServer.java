@@ -160,6 +160,14 @@ public class GameServer {
         o.write(b, 0, 8);
     }
 
+    /** item_info: type_id u32, count u32, guid u64, data string (empty) */
+    static void putItem(ByteArrayOutputStream o, long typeId, long count) {
+        putU32(o, typeId);
+        putU32(o, count);
+        for (int i = 0; i < 8; i++) o.write(0);
+        putVarint(o, 0);
+    }
+
     static void putU16(ByteArrayOutputStream o, int v) {
         o.write((v >> 8) & 0xff);
         o.write(v & 0xff);
@@ -417,9 +425,20 @@ public class GameServer {
             send(1004, f);
             // stage progress: chapter 1 stage 1 is the next stage to play
             f = new ByteArrayOutputStream();
-            putVarint(f, 0);                    // datas[] (no cleared stages yet)
+            putVarint(f, 3);                    // datas[]: stages 1-1..1-3 already cleared
+            for (int st = 1; st <= 3; st++) {
+                putU16(f, 1);                   // chapter_id
+                putU16(f, st);                  // stage_id
+                putVarint(f, 0);                // nor_evaluates[]
+                putVarint(f, 0);                // elite_evaluates[]
+                putVarint(f, 0);                // treasure_evaluates[]
+                putU16(f, 1);                   // nor_finish_count
+                putU16(f, 0);                   // elite_finish_count
+                f.write(0);                     // nor_reseted_count
+                f.write(0);                     // elite_reseted_count
+            }
             putU16(f, 1);                       // cur_chapter
-            putU16(f, 1);                       // cur_stage
+            putU16(f, 4);                       // cur_stage (next one to play; 1-1..1-3 count as finished)
             putU16(f, 1);                       // cur_elite_chapter
             putU16(f, 1);                       // cur_elite_stage
             putVarint(f, 0);                    // star_chest_rewarded[]
@@ -428,7 +447,7 @@ public class GameServer {
             putU32(f, now / 86400L);            // dayno
             send(300, f);                       // c_stage_refresh_datas
             f = new ByteArrayOutputStream();
-            f.write(1); f.write(1); f.write(1);
+            f.write(1); f.write(1); f.write(4);
             send(303, f);                       // c_stage_current(diff, chapter, stage)
             f = new ByteArrayOutputStream();
             putU32(f, 60L);
@@ -504,7 +523,10 @@ public class GameServer {
                 f.write(p[pos] & 0xff);             // chapter
                 f.write(p[pos + 1] & 0xff);         // stage
                 f.write(p[pos + 2] & 0xff);         // diff
-                putVarint(f, 0);                    // free_item[]
+                putVarint(f, 3);                    // free_item[]: one per bowl
+                putItem(f, 2L, 500L);
+                putItem(f, 2L, 300L);
+                putItem(f, 4L, 100L);
                 putVarint(f, 0);                    // pay_items[]
                 f.write(0);                         // paid
                 send(305, f);
@@ -584,8 +606,11 @@ public class GameServer {
                     f.write(((Long) m.get(1)).intValue());
                     f.write(((Long) m.get(2)).intValue());
                     f.write(((Long) m.get(3)).intValue());
-                    putVarint(f, 0);
-                    putVarint(f, 0);
+                    putVarint(f, 3);                    // free_item[]: one per bowl (virtual item 2 = gold)
+                    putItem(f, 2L, 500L);
+                    putItem(f, 2L, 300L);
+                    putItem(f, 4L, 100L);               // virtual item 4 = exp
+                    putVarint(f, 0);                    // pay_items[]
                     f.write(0);
                     send(305, f);
                     break;
